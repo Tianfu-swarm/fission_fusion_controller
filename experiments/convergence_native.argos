@@ -1,0 +1,107 @@
+<?xml version="1.0" ?>
+<argos-configuration>
+
+  <!-- ************************* -->
+  <!-- * General configuration * -->
+  <!-- ************************* -->
+  <framework>
+    <system threads="THREADS"/>
+    <experiment length="0"
+                ticks_per_second="10"
+                random_seed="0"/>
+  </framework>
+
+  <!-- *************** -->
+  <!-- * Controllers * -->
+  <!-- *************** -->
+  <!--
+    No loop_functions, no ROS_DOMAIN_ID/robots_per_domain -- there is no
+    bridging layer left to shard. Every robot's controller is a plain C++
+    object inside this one process; the old domain-sharing bug class does
+    not exist here by construction.
+  -->
+  <controllers>
+    <fission_fusion_controller id="ffc"
+                                library="libfission_fusion_controller.so">
+      <actuators>
+        <differential_steering implementation="default"/>
+        <range_and_bearing     implementation="default" medium="rab" show_rays="false"/>
+        <leds                  implementation="default" medium="leds"/>
+        <simple_radios         implementation="default" medium="wifi" show_rays="false"/>
+      </actuators>
+
+      <sensors>
+        <footbot_proximity  implementation="default" show_rays="false"/>
+        <positioning        implementation="default"/>
+        <range_and_bearing  implementation="medium"  medium="rab" show_rays="false"/>
+        <simple_radios      implementation="default" medium="wifi" show_rays="false"/>
+      </sensors>
+
+      <params results_file_path="RESULTS_FILE_PATH"
+              isMinCommunication="IS_MIN_COMMUNICATION"
+              isConCommunication="IS_CON_COMMUNICATION"
+              desired_subgroup_size="DESIRED_SUBGROUP_SIZE"
+              subgroup_size_sigma="SUBGROUP_SIZE_SIGMA"
+              groupsize_tolerance="GROUPSIZE_TOLERANCE"
+              K="K_VALUE"
+              early_converge_window="EARLY_CONVERGE_WINDOW"
+              follow_range="FOLLOW_RANGE"
+              fission_distance="FISSION_DISTANCE"
+              alpha="ALPHA_VALUE"
+              T_max="T_MAX_VALUE"
+              beta="BETA_VALUE"
+              P_random="P_RANDOM_VALUE"
+              csv_log_interval="CSV_LOG_INTERVAL"/>
+    </fission_fusion_controller>
+  </controllers>
+
+  <!-- *********************** -->
+  <!-- * Arena configuration * -->
+  <!-- *********************** -->
+  <arena size="ARENA_FULL,ARENA_FULL,1" center="0,0,0.5">
+
+    <floor id="my_floor" source="image" path="EXPERIMENTS_DIR/floor_cascb_konstanz.png"/>
+
+    <box id="wall_north" size="ARENA_FULL,0.1,1" movable="false">
+      <body position="0,ARENA_HALF,0"/>
+    </box>
+    <box id="wall_south" size="ARENA_FULL,0.1,1" movable="false">
+      <body position="0,-ARENA_HALF,0"/>
+    </box>
+    <box id="wall_east" size="0.1,ARENA_FULL,1" movable="false">
+      <body position="-ARENA_HALF,0,0"/>
+    </box>
+    <box id="wall_west" size="0.1,ARENA_FULL,1" movable="false">
+      <body position="ARENA_HALF,0,0"/>
+    </box>
+
+    <distribute>
+      <position    method="uniform"  min="-ARENA_HALF,-ARENA_HALF,0" max="ARENA_HALF,ARENA_HALF,0"/>
+      <orientation method="gaussian" mean="0,0,0" std_dev="360,0,0"/>
+      <entity quantity="NUMBERS_INT" max_trials="100">
+        <foot-bot id="bot" rab_range="RAB_RANGE_VALUE"
+                  rab_data_size="48" radio_medium="wifi" radio_range="1.0">
+          <controller config="ffc"/>
+        </foot-bot>
+      </entity>
+    </distribute>
+
+  </arena>
+
+  <!-- ******************* -->
+  <!-- * Physics engines * -->
+  <!-- ******************* -->
+  <physics_engines>
+    <dynamics2d id="dyn2d" boundaries="true" iterations="10"/>
+  </physics_engines>
+
+  <!-- ********* -->
+  <!-- * Media * -->
+  <!-- ********* -->
+  <media>
+    <led id="leds"/>
+    <range_and_bearing id="rab" check_occlusions="false" index="dummy"/>
+    <simple_radio      id="wifi" grid_size="1,1,1"/>
+  </media>
+
+</argos-configuration>

@@ -1,0 +1,176 @@
+<?xml version="1.0" ?>
+<argos-configuration>
+
+  <!-- ************************* -->
+  <!-- * General configuration * -->
+  <!-- ************************* -->
+  <framework>
+    <system threads="THREADS"/>
+    <experiment length="0"
+                ticks_per_second="10"
+                random_seed="0"/>
+  </framework>
+
+  <!-- *************** -->
+  <!-- * Controllers * -->
+  <!-- *************** -->
+  <!--
+    Two-group heterogeneous desired_size experiment. The population is fixed
+    at 42 and split into two groups. The number of robots in each group equals
+    its own desired_subgroup_size: group A has DESIRED_A robots with target
+    DESIRED_A, and group B has DESIRED_B = 42 - DESIRED_A robots with target
+    DESIRED_B. The sweep variable is DESIRED_A itself (0..21, so DESIRED_B goes
+    from 42 down to 21). This is implemented with two independent controller
+    ids (ffc_a/ffc_b) and needs no C++ change: each controller instance only
+    reads the desired_subgroup_size in its own <params> node.
+    Group A: bot0..bot{DESIRED_A-1} (id="bot", quantity=DESIRED_A; with
+    DESIRED_A=0 this entity block produces zero robots, which is valid).
+    Group B: botb0..botb{DESIRED_B-1} (id="botb", quantity=DESIRED_B). A
+    different prefix is used on purpose instead of continuing the "bot"
+    numbering, because ARGoS always appends the index within the <entity>
+    block to the id. With quantity=1 and id="bot21" the robot was actually
+    named "bot210", so each group uses its own quantity=N block.
+  -->
+  <controllers>
+    <fission_fusion_controller id="ffc_a"
+                                library="libfission_fusion_controller.so">
+      <actuators>
+        <differential_steering implementation="default"/>
+        <range_and_bearing     implementation="default" medium="rab" show_rays="false"/>
+        <leds                  implementation="default" medium="leds"/>
+        <simple_radios         implementation="default" medium="wifi" show_rays="false"/>
+      </actuators>
+
+      <sensors>
+        <footbot_proximity  implementation="default" show_rays="false"/>
+        <positioning        implementation="default"/>
+        <range_and_bearing  implementation="medium"  medium="rab" show_rays="false"/>
+        <simple_radios      implementation="default" medium="wifi" show_rays="false"/>
+      </sensors>
+
+      <params results_file_path="RESULTS_FILE_PATH"
+              isMinCommunication="IS_MIN_COMMUNICATION"
+              isConCommunication="IS_CON_COMMUNICATION"
+              desired_subgroup_size="DESIRED_A"
+              subgroup_size_sigma="0.0"
+              groupsize_tolerance="GROUPSIZE_TOLERANCE"
+              K="K_VALUE"
+              early_converge_window="EARLY_CONVERGE_WINDOW"
+              follow_range="FOLLOW_RANGE"
+              fission_distance="FISSION_DISTANCE"
+              alpha="ALPHA_VALUE"
+              T_max="T_MAX_VALUE"
+              beta="BETA_VALUE"
+              P_random="P_RANDOM_VALUE"
+              csv_log_interval="CSV_LOG_INTERVAL"/>
+    </fission_fusion_controller>
+    <fission_fusion_controller id="ffc_b"
+                                library="libfission_fusion_controller.so">
+      <actuators>
+        <differential_steering implementation="default"/>
+        <range_and_bearing     implementation="default" medium="rab" show_rays="false"/>
+        <leds                  implementation="default" medium="leds"/>
+        <simple_radios         implementation="default" medium="wifi" show_rays="false"/>
+      </actuators>
+
+      <sensors>
+        <footbot_proximity  implementation="default" show_rays="false"/>
+        <positioning        implementation="default"/>
+        <range_and_bearing  implementation="medium"  medium="rab" show_rays="false"/>
+        <simple_radios      implementation="default" medium="wifi" show_rays="false"/>
+      </sensors>
+
+      <params results_file_path="RESULTS_FILE_PATH"
+              isMinCommunication="IS_MIN_COMMUNICATION"
+              isConCommunication="IS_CON_COMMUNICATION"
+              desired_subgroup_size="DESIRED_B"
+              subgroup_size_sigma="0.0"
+              groupsize_tolerance="GROUPSIZE_TOLERANCE"
+              K="K_VALUE"
+              early_converge_window="EARLY_CONVERGE_WINDOW"
+              follow_range="FOLLOW_RANGE"
+              fission_distance="FISSION_DISTANCE"
+              alpha="ALPHA_VALUE"
+              T_max="T_MAX_VALUE"
+              beta="BETA_VALUE"
+              P_random="P_RANDOM_VALUE"
+              csv_log_interval="CSV_LOG_INTERVAL"/>
+    </fission_fusion_controller>
+  </controllers>
+
+  <!-- *********************** -->
+  <!-- * Arena configuration * -->
+  <!-- *********************** -->
+  <arena size="ARENA_FULL,ARENA_FULL,1" center="0,0,0.5">
+
+    <floor id="my_floor" source="image" path="EXPERIMENTS_DIR/floor_cascb_konstanz.png"/>
+
+    <box id="wall_north" size="ARENA_FULL,0.1,1" movable="false">
+      <body position="0,ARENA_HALF,0"/>
+    </box>
+    <box id="wall_south" size="ARENA_FULL,0.1,1" movable="false">
+      <body position="0,-ARENA_HALF,0"/>
+    </box>
+    <box id="wall_east" size="0.1,ARENA_FULL,1" movable="false">
+      <body position="-ARENA_HALF,0,0"/>
+    </box>
+    <box id="wall_west" size="0.1,ARENA_FULL,1" movable="false">
+      <body position="ARENA_HALF,0,0"/>
+    </box>
+
+    <!-- Group A: DESIRED_A agents (bot0..bot{DESIRED_A-1}), controller
+         ffc_a, desired_subgroup_size=DESIRED_A -- quantity equals desired
+         by construction (the experiment sweeps a "real headcount == own
+         target" split: group A's count and target are the same number,
+         group B gets the rest of the population with its own count==target
+         too). quantity="0" is valid in ARGoS (no robots created, no
+         error) -- confirmed empirically -- so DESIRED_A=0 (all 42 agents
+         in group B) is a safe boundary of the sweep, not a special case
+         that needs its own template. -->
+    <distribute>
+      <position    method="uniform"  min="-ARENA_HALF,-ARENA_HALF,0" max="ARENA_HALF,ARENA_HALF,0"/>
+      <orientation method="gaussian" mean="0,0,0" std_dev="360,0,0"/>
+      <entity quantity="DESIRED_A" max_trials="100">
+        <foot-bot id="bot" rab_range="RAB_RANGE_VALUE"
+                  rab_data_size="48" radio_medium="wifi" radio_range="1.0">
+          <controller config="ffc_a"/>
+        </foot-bot>
+      </entity>
+    </distribute>
+
+    <!-- Group B: DESIRED_B = N - DESIRED_A agents, controller ffc_b,
+         desired_subgroup_size=DESIRED_B. Distinct id prefix "botb" (not
+         "bot" continuing group A's numbering) because ARGoS always appends
+         the entity's index within its own <entity> block to the given id,
+         so a second "bot"-prefixed block would restart at bot0 and collide
+         with group A's files -- confirmed empirically. -->
+    <distribute>
+      <position    method="uniform"  min="-ARENA_HALF,-ARENA_HALF,0" max="ARENA_HALF,ARENA_HALF,0"/>
+      <orientation method="gaussian" mean="0,0,0" std_dev="360,0,0"/>
+      <entity quantity="DESIRED_B" max_trials="100">
+        <foot-bot id="botb" rab_range="RAB_RANGE_VALUE"
+                  rab_data_size="48" radio_medium="wifi" radio_range="1.0">
+          <controller config="ffc_b"/>
+        </foot-bot>
+      </entity>
+    </distribute>
+
+  </arena>
+
+  <!-- ******************* -->
+  <!-- * Physics engines * -->
+  <!-- ******************* -->
+  <physics_engines>
+    <dynamics2d id="dyn2d" boundaries="true" iterations="10"/>
+  </physics_engines>
+
+  <!-- ********* -->
+  <!-- * Media * -->
+  <!-- ********* -->
+  <media>
+    <led id="leds"/>
+    <range_and_bearing id="rab" check_occlusions="false" index="dummy"/>
+    <simple_radio      id="wifi" grid_size="1,1,1"/>
+  </media>
+
+</argos-configuration>
